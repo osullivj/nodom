@@ -2240,9 +2240,12 @@ protected:
         sh_pl_vars.y_col_name = (char*)data_lay_cache.get_string_value(StrInx(y_data_ref->ref_inx));
 
         // does the X axis have a scale factor?
+        // NB it is an optional addr cspec
         DataRef* xscaling_data_ref = cspec_data_ref(cs_xscaling, w);
-        DoubleInx dinx{ xscaling_data_ref->ref_inx };
-        sh_pl_vars.xscaling = data_lay_cache.get_double_value(dinx);
+        if (xscaling_data_ref != nullptr) {
+            DoubleInx dinx{ xscaling_data_ref->ref_inx };
+            sh_pl_vars.xscaling = data_lay_cache.get_double_value(dinx);
+        }
 
         // get ranges from bulk cache: we call get_meta_data() first to
         // prime metadata cache as does render_bulk_table().
@@ -2366,8 +2369,10 @@ protected:
 
         // does the X axis have a scale factor?
         DataRef* xscaling_data_ref = cspec_data_ref(cs_xscaling, w);
-        DoubleInx dinx{ xscaling_data_ref->ref_inx };
-        pl_cv_vars.xscaling = data_lay_cache.get_double_value(dinx);
+        if (xscaling_data_ref != nullptr) {
+            DoubleInx dinx{ xscaling_data_ref->ref_inx };
+            pl_cv_vars.xscaling = data_lay_cache.get_double_value(dinx);
+        }
 
         // get ranges from bulk cache: we call get_meta_data() first to
         // prime metadata cache as does render_bulk_table().
