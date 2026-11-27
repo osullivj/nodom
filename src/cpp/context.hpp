@@ -1159,7 +1159,7 @@ protected:
             action_execute(avec, 0, resume);
             // If there's a continuation, add to new list
             if (resume.next.is_valid())
-                new_in_flight_list.emplace_back(resume);
+                new_in_flight_list.push_back(resume);
         }
         // If there's an action specified in data.actions, we've executed it,
         // and captured the resumption in InFlight resume. So now we check if
@@ -1172,18 +1172,21 @@ protected:
                 InFlight resume;
                 action_execute(if_iter->sequence, if_iter->inx, resume);
                 if (resume.next.is_valid())
-                    new_in_flight_list.emplace_back(resume);
+                    new_in_flight_list.push_back(resume);
             }
             else {
                 // this in flight didn't match, so just copy to new list
-                new_in_flight_list.emplace_back(*if_iter);
+                new_in_flight_list.push_back(*if_iter);
             }
             if_iter++;
         }
         // Do we have any continuations in hand?
         // If so swap the in flight lists
-        if (new_in_flight_list.size() > 0) {
+        if (!new_in_flight_list.empty()) {
             in_flight_list.swap(new_in_flight_list);
+        }
+        if (!new_in_flight_list.empty()) {
+            NDLogger::cerr() << method << "new_in_flight_list.size:" << new_in_flight_list.size() << std::endl;
         }
     }
 
