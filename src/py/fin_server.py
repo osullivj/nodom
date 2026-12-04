@@ -25,9 +25,13 @@ from tornado.options import define, options, parse_command_line
 
 # default to 8890 for http. Override to 443 for https
 # Tiingo auth_key key provided on the cmd line so we don't hardwire anywhere
+# wss://api.tiingo.com/iex is deprecated now; tiingo recommends the new 24x5
+#  consolidated feed
+# https://www.tiingo.com/documentation/websockets/equity-realtime-stock-data
+# wss://api.tiingo.com/equity/intraday
 define("port", default=8890, help="run on the given port", type=int)
 define("auth", default="", help="Tiingo auth key", type=str)
-define("turl", default="wss://api.tiingo.com/iex", help="Tiingo API URL", type=str)
+define("turl", default="wss://api.tiingo.com/equity/intraday", help="Tiingo API URL", type=str)
 define("emu", default=False, help="Emulate Tiingo mkt data", type=bool)
 
 NDAPP = "fin_server"
@@ -264,8 +268,8 @@ class FinService(nd_utils.Service):
     async def connect_websock(self):
         if not options.emu:
             self.tiingo_websock = await tornado.websocket.websocket_connect(
-                options.turl, on_message_callback=self.on_tiingo
-            )
+                options.turl, on_message_callback=self.on_tiingo)
+            logr.info(f"connect_websock: {self.tiingo_websock}")
 
     def on_live_request(self, client_uuid, msg_dict):
         self.client_uuid = client_uuid
@@ -291,8 +295,9 @@ class FinService(nd_utils.Service):
     def on_tiingo(self, msg):
         # we're invoked directly by the tiingo websock, so msg is str
         # first figure out msg type I, H or A
+        logr.info(f"on_tiingo: {msg}")
         if not msg:
-            self.tiingo_websock = None
+            # self.tiingo_websock = None
             return
         update_s = None
         msg_dict = json.loads(msg)
@@ -362,8 +367,10 @@ service = FinService(NDAPP, FIN_LAYOUT, FIN_DATA)
 
 
 async def connect_tiingo(svc):
+    logr.info("connect_tiingo: starting....")
     while True:
         if not svc.tiingo_websock:
+            logr.info("connect_tiingo: connecting....")
             await svc.connect_websock()
         await asyncio.sleep(3)
 

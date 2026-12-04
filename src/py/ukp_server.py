@@ -195,7 +195,7 @@ UKP_LAYOUT = [
 
 
 # SQL
-HTTPFS_SQL = "INSTALL httpfs; LOAD httpfs;"
+HTTPFS_SQL = "INSTALL httpfs; LOAD httpfs;SET httpfs_client_implementation = httplib;"
 # terrace:1, semi:2, detached:3, flat:4, other:0
 SELECT_ALL_SQL = "select * from prices order by date asc,price asc;"
 # DuckDB's csv sniffer defaults all int to BIGINT
