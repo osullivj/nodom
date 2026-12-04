@@ -23,6 +23,7 @@ logr = nd_utils.init_logging(NDAPP)
 # unique strings; single point of definition for query and button
 # IDs used in action dispatch as these are used in layout and data
 # and must be consistent. JOS 2025-02-06
+CERT_QID = "the_cert_hack"
 SCAN_QID = "the_depth_scan"
 SELECT_QID = "the_depth_query"
 SUMMARY_QID = "the_depth_summary"
@@ -231,6 +232,7 @@ EXF_LAYOUT = [
     ),
 ]
 
+CERT_SQL = "SET httpfs_client_implementation = httplib;"
 SCAN_SQL = "BEGIN; DROP TABLE IF EXISTS depth; CREATE TABLE depth as select * from read_parquet(%s); COMMIT;"
 QUERY_SQL = "select * from depth where LastTradeSize!=0 and AskQty5!=0 and BidQty5!=0 order by SeqNo;"
 SUMMARY_SQL = "summarize depth;"
@@ -286,7 +288,14 @@ ENABLE_LOGGING = dict(
     cname="enable_logging_sql",
 )
 
+CERT_HACK = dict(
+    action="Command",
+    query_id=CERT_QID,
+    cname="cert_sql",
+)
+
 INIT_SEQUENCE = [
+    CERT_HACK,
     ENABLE_LOGGING,
     LAUNCH_SCAN,
     LAUNCH_SELECT,
@@ -331,6 +340,7 @@ EXF_DATA = dict(
     ],
     selected_instrument=0,
     # depth scan SQL, ID and URLs
+    cert_sql=CERT_SQL,
     scan_sql=SCAN_SQL % [INIT_URL],
     scan_urls=[INIT_URL],
     # depth query SQL and ID
