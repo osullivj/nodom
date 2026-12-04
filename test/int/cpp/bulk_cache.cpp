@@ -14,15 +14,21 @@ using BulkCache_t = BBDuckDBCache;
 struct BulkCacheFixture {
     BulkCache_t bulk;
     std::queue<nlohmann::json> responses;
-
-    std::string depth_scan_sql_fmt{ "BEGIN; DROP TABLE IF EXISTS depth; CREATE TABLE depth as select * from read_parquet('{}'); COMMIT;" };
+    
+    std::string cert_hack{ "SET httpfs_client_implementation = httplib;" };
+    std::string call_enable_logging{ "CALL enable_logging(level = 'debug');" };
+    std::string load_and_install_httpfs{ "INSTALL 'httpfs'; LOAD 'httpfs';" };
+    std::string depth_scan_sql_fmt{ "BEGIN; DROP TABLE IF EXISTS depth; CREATE TABLE depth as select * from read_parquet('https://localhost/api/parquet/FGBMU8_20080901_pd.parquet'); COMMIT;" };
     std::string depth_query_sql{ "select * from depth where LastTradeSize!=0 and AskQty5!=0 and BidQty5!=0 order by SeqNo;" };
     std::string depth_summary_sql{ "summarize select * from depth;" };
     std::string pq_url{ "https://localhost/api/parquet/FGBMU8_20080901_pd.parquet" };
     std::string depth_scan_sql;
 
+    std::string logging_qid{ "enable_logging" };
+    std::string httpfs_qid{ "load_and_install_httpfs" };
     std::string scan_qid{ "depth_scan" };
     std::string select_qid{ "depth_select" };
+    std::string cert_qid{ "cert_hack" };
 
     BulkCacheFixture() {
         depth_scan_sql = fmt::format(depth_scan_sql_fmt, pq_url);
@@ -54,13 +60,31 @@ struct BulkCacheFixture {
         nlohmann::json resp{ responses.back() };
         responses.pop();
 
+        // Switch on logging
+        db_dispatch(Static::command_cs, logging_qid, call_enable_logging);
+        Sleep(1000);
+        bulk.get_db_responses(responses);
+
+        // Cert hack: https://github.com/duckdb/duckdb-httpfs/issues/282
+        db_dispatch(Static::command_cs, cert_qid, cert_hack);
+        Sleep(1000);
+        bulk.get_db_responses(responses);
+
+        // Load and install httpfs extension
+        db_dispatch(Static::command_cs, httpfs_qid, load_and_install_httpfs);
+        Sleep(1000);
+        bulk.get_db_responses(responses);
+
+        // Create table
         db_dispatch(Static::command_cs, scan_qid, depth_scan_sql);
         Sleep(1000);
         bulk.get_db_responses(responses);
 
+        // Query table
         db_dispatch(Static::query_cs, select_qid, depth_query_sql);
         Sleep(1000);
 
+        // Request table batches
         db_dispatch(Static::batch_request_cs, select_qid, Static::empty_cs);
         Sleep(1000);
     }
@@ -111,7 +135,9 @@ BOOST_FIXTURE_TEST_CASE(SmallXYRange, BulkCacheFixture)
     BOOST_TEST(col_count == 32);
     // offset:2780, count:420; all in single chunk
     XYRange* range = bulk.init_xy_range(h, "SeqNo", "AskPrice1", 2780, 420);
+    BOOST_TEST(range != nullptr);
     range = bulk.next_xy_range(range, nullptr);
+    BOOST_TEST(range != nullptr);
     BOOST_TEST(range->plot_count == 420);
     total_plot_count += range->plot_count;
     while (range != nullptr) {
